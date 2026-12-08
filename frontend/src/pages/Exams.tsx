@@ -1,6 +1,9 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { jsPDF } from 'jspdf'
+import { Capacitor } from '@capacitor/core'
+import { Filesystem, Directory } from '@capacitor/filesystem'
+import { Share } from '@capacitor/share'
 import './Exams.css'
 
 type Student = {
@@ -226,102 +229,133 @@ function Exams() {
     resetForm()
   }
 
-  function exportPDF(assessment: Assessment) {
-    const pdf = new jsPDF()
+  async function exportPDF(assessment: Assessment) {
+  const pdf = new jsPDF()
 
-    const presentResults = assessment.results.filter(result => !result.absent)
-    const percentages = presentResults.map(
-      result => (Number(result.marks) / assessment.totalMarks) * 100
-    )
+  const presentResults = assessment.results.filter(result => !result.absent)
+  const percentages = presentResults.map(
+    result => (Number(result.marks) / assessment.totalMarks) * 100
+  )
 
-    const passed = percentages.filter(
-      value => value >= PASS_PERCENTAGE
-    ).length
+  const passed = percentages.filter(
+    value => value >= PASS_PERCENTAGE
+  ).length
 
-    const failed = percentages.length - passed
+  const failed = percentages.length - passed
+  const absent = assessment.results.filter(result => result.absent).length
 
-    const absent = assessment.results.filter(result => result.absent).length
+  const averagePercentage = percentages.length
+    ? percentages.reduce((sum, value) => sum + value, 0) / percentages.length
+    : 0
 
-    const averagePercentage = percentages.length
-      ? percentages.reduce((sum, value) => sum + value, 0) / percentages.length
-      : 0
+  pdf.setFontSize(20)
+  pdf.text('PROSYNC - ACADEMIC RESULTS', 105, 18, { align: 'center' })
 
-    pdf.setFontSize(20)
-    pdf.text('PROSYNC - ACADEMIC RESULTS', 105, 18, { align: 'center' })
+  pdf.setFontSize(11)
+  pdf.text(`Assessment: ${assessment.title}`, 14, 32)
+  pdf.text(`Type: ${assessment.type}`, 14, 40)
+  pdf.text(`Class: ${assessment.className}`, 14, 48)
+  pdf.text(`Subject: ${assessment.subject}`, 14, 56)
+  pdf.text(`Date: ${assessment.date}`, 14, 64)
 
-    pdf.setFontSize(11)
-    pdf.text(`Assessment: ${assessment.title}`, 14, 32)
-    pdf.text(`Type: ${assessment.type}`, 14, 40)
-    pdf.text(`Class: ${assessment.className}`, 14, 48)
-    pdf.text(`Subject: ${assessment.subject}`, 14, 56)
-    pdf.text(`Date: ${assessment.date}`, 14, 64)
+  if (assessment.type === 'Exam') {
+    pdf.text(`Term: ${assessment.term}`, 14, 72)
+  }
 
-    if (assessment.type === 'Exam') {
-      pdf.text(`Term: ${assessment.term}`, 14, 72)
+  const startY = assessment.type === 'Exam' ? 84 : 76
+
+  pdf.setFontSize(10)
+  pdf.text(`Total Marks: ${assessment.totalMarks}`, 14, startY)
+  pdf.text(`Students: ${assessment.results.length}`, 65, startY)
+  pdf.text(`Pass: ${passed}`, 115, startY)
+  pdf.text(`Fail: ${failed}`, 150, startY)
+  pdf.text(`Absent: ${absent}`, 14, startY + 9)
+  pdf.text(`Class Average: ${averagePercentage.toFixed(2)}%`, 65, startY + 9)
+
+  let y = startY + 23
+
+  pdf.setFontSize(9)
+  pdf.setFont('helvetica', 'bold')
+
+  pdf.text('No.', 14, y)
+  pdf.text('Student Name', 27, y)
+  pdf.text('Roll No.', 95, y)
+  pdf.text('Obtained', 125, y)
+  pdf.text('Percentage', 150, y)
+  pdf.text('Grade', 183, y)
+
+  pdf.line(14, y + 2, 195, y + 2)
+  y += 10
+
+  pdf.setFont('helvetica', 'normal')
+
+  assessment.results.forEach((result, index) => {
+    if (y > 275) {
+      pdf.addPage()
+      y = 20
     }
 
-    const startY = assessment.type === 'Exam' ? 84 : 76
+    const isAbsent = !!result.absent
+    const percentage = isAbsent
+      ? null
+      : (Number(result.marks) / assessment.totalMarks) * 100
 
-    pdf.setFontSize(10)
-    pdf.text(`Total Marks: ${assessment.totalMarks}`, 14, startY)
-    pdf.text(`Students: ${assessment.results.length}`, 65, startY)
-    pdf.text(`Pass: ${passed}`, 115, startY)
-    pdf.text(`Fail: ${failed}`, 150, startY)
-    pdf.text(`Absent: ${absent}`, 14, startY + 9)
-    pdf.text(`Class Average: ${averagePercentage.toFixed(2)}%`, 65, startY + 9)
+    pdf.text(String(index + 1), 14, y)
+    pdf.text(result.name.slice(0, 32), 27, y)
+    pdf.text(result.roll, 95, y)
 
-    let y = startY + 23
+    pdf.text(
+      isAbsent ? 'Absent' : `${result.marks}/${assessment.totalMarks}`,
+      125,
+      y
+    )
 
-    pdf.setFontSize(9)
-    pdf.setFont('helvetica', 'bold')
+    pdf.text(
+      percentage === null ? '--' : `${percentage.toFixed(1)}%`,
+      150,
+      y
+    )
 
-    pdf.text('No.', 14, y)
-    pdf.text('Student Name', 27, y)
-    pdf.text('Roll No.', 95, y)
-    pdf.text('Obtained', 125, y)
-    pdf.text('Percentage', 150, y)
-    pdf.text('Grade', 183, y)
+    pdf.text(
+      percentage === null ? '--' : getGrade(percentage),
+      183,
+      y
+    )
 
-    pdf.line(14, y + 2, 195, y + 2)
-    y += 10
+    y += 9
+  })
 
-    pdf.setFont('helvetica', 'normal')
+  const safeName = `${assessment.type}-${assessment.className}-${assessment.title}`
+    .replace(/[<>:"/\\|?*]/g, '-')
+    .replace(/\s+/g, '-')
 
-    assessment.results.forEach((result, index) => {
-      if (y > 275) {
-        pdf.addPage()
-        y = 20
-      }
+  const fileName = `${safeName}.pdf`
 
-      const isAbsent = !!result.absent
-      const percentage = isAbsent
-        ? null
-        : (Number(result.marks) / assessment.totalMarks) * 100
+  try {
+    if (Capacitor.isNativePlatform()) {
+      const pdfBase64 = pdf.output('datauristring').split(',')[1]
 
-      pdf.text(String(index + 1), 14, y)
-      pdf.text(result.name.slice(0, 32), 27, y)
-      pdf.text(result.roll, 95, y)
-      pdf.text(
-        isAbsent ? 'Absent' : `${result.marks}/${assessment.totalMarks}`,
-        125,
-        y
-      )
-      pdf.text(
-        percentage === null ? '--' : `${percentage.toFixed(1)}%`,
-        150,
-        y
-      )
-      pdf.text(
-        percentage === null ? '--' : getGrade(percentage),
-        183,
-        y
-      )
+      const savedFile = await Filesystem.writeFile({
+        path: fileName,
+        data: pdfBase64,
+        directory: Directory.Cache,
+        recursive: true,
+      })
 
-      y += 9
-    })
-
-    pdf.save(`${assessment.type}-${assessment.className}-${assessment.title}.pdf`)
+      await Share.share({
+        title: 'ProSync Academic Results',
+        text: 'Your examination results PDF',
+        url: savedFile.uri,
+        dialogTitle: 'Save or share PDF',
+      })
+    } else {
+      pdf.save(fileName)
+    }
+  } catch (error) {
+    console.error('PDF Export Error:', error)
+    alert('PDF export nahi ho saka. Dobara try karein.')
   }
+}
 
   function editAssessment(assessment: Assessment) {
     setEditingId(assessment.id)

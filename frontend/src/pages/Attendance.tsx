@@ -1,4 +1,7 @@
 
+import { Capacitor } from '@capacitor/core'
+import { Filesystem, Directory } from '@capacitor/filesystem'
+import { Share } from '@capacitor/share'
 import { useEffect, useState } from 'react'
 import { jsPDF } from 'jspdf'
 import './Attendance.css'
@@ -112,7 +115,7 @@ function Attendance() {
   const notMarkedCount =
     filteredStudents.length - presentCount - absentCount - leaveCount
 
-  function exportAttendancePDF() {
+  async function exportAttendancePDF() {
     if (filteredStudents.length === 0) {
       alert('No students available for PDF export.')
       return
@@ -197,9 +200,32 @@ function Attendance() {
       y += 12
     })
 
-    pdf.save(
-      `Attendance_${selectedClass.replace(/\s+/g, '-')}_${selectedDate}.pdf`
-    )
+    const fileName = `Attendance_${selectedClass.replace(/\s+/g, '-')}_${selectedDate}.pdf`
+
+    try {
+      if (Capacitor.isNativePlatform()) {
+        const pdfBase64 = pdf.output('datauristring').split(',')[1]
+
+        const savedFile = await Filesystem.writeFile({
+          path: fileName,
+          data: pdfBase64,
+          directory: Directory.Cache,
+          recursive: true,
+        })
+
+        await Share.share({
+          title: 'Attendance PDF',
+          text: 'Your attendance report',
+          url: savedFile.uri,
+          dialogTitle: 'Save or share attendance PDF',
+        })
+      } else {
+        pdf.save(fileName)
+      }
+    } catch (error) {
+      console.error('PDF Export Error:', error)
+      alert('PDF export nahi ho saka. Dobara try karein.')
+    }
   }
 
   return (
