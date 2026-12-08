@@ -1,6 +1,6 @@
 
 import { useEffect, useState, type FormEvent } from 'react'
-import './timetable.css'
+import './Timetable.css'
 
 type Period = {
   id: number
