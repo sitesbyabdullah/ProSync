@@ -1,5 +1,6 @@
 
 import { useEffect, useRef, useState } from 'react'
+import type { ChangeEvent } from 'react'
 import './App.css'
 import Students from './pages/Students.tsx'
 import Attendance from './pages/Attendance'
@@ -17,8 +18,18 @@ type DailyAttendance = {
   [studentId: string]: AttendanceStatus
 }
 
+type Theme = 'default' | 'bright' | 'dark'
+
+const menuItems = [
+  { name: 'Dashboard', icon: '▦' },
+  { name: 'Students', icon: '♙' },
+  { name: 'Attendance', icon: '✓' },
+  { name: 'Timetable', icon: '◷' },
+  { name: 'Exams & Results', icon: '✎' },
+]
+
 function App() {
-  const [isLoggedIn, setIsLoggedIn] = useState(
+  const [isLoggedIn] = useState(
     () =>
       localStorage.getItem('prosync_logged_in') === 'true' ||
       sessionStorage.getItem('prosync_logged_in') === 'true'
@@ -42,8 +53,22 @@ function App() {
   )
 
   const [editingProfile, setEditingProfile] = useState(false)
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false)
+
+  const [theme, setTheme] = useState<Theme>(() => {
+    const savedTheme = localStorage.getItem('prosync_theme')
+    if (savedTheme === 'bright' || savedTheme === 'dark') return savedTheme
+    return 'default'
+  })
+
+  const [themeMenuOpen, setThemeMenuOpen] = useState(false)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme)
+    localStorage.setItem('prosync_theme', theme)
+  }, [theme])
 
   useEffect(() => {
     if (!isLoggedIn || activePage !== 'Dashboard') return
@@ -98,17 +123,6 @@ function App() {
     }
   }, [activePage, isLoggedIn])
 
-
-
-
-  function handleLogout() {
-    localStorage.removeItem('prosync_logged_in')
-    sessionStorage.removeItem('prosync_logged_in')
-    setIsLoggedIn(false)
-    setActivePage('Dashboard')
-    setEditingProfile(false)
-  }
-
   function saveTeacherName() {
     const name = teacherName.trim()
 
@@ -124,9 +138,7 @@ function App() {
     window.dispatchEvent(new Event('prosync-profile-updated'))
   }
 
-  function uploadProfilePicture(
-    event: React.ChangeEvent<HTMLInputElement>
-  ) {
+  function uploadProfilePicture(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     if (!file) return
 
@@ -137,6 +149,7 @@ function App() {
 
     if (file.size > 2 * 1024 * 1024) {
       alert('Please choose an image smaller than 2 MB.')
+      event.target.value = ''
       return
     }
 
@@ -153,14 +166,29 @@ function App() {
     event.target.value = ''
   }
 
-  
-  const menuItems = [
-    'Dashboard',
-    'Students',
-    'Attendance',
-    'Timetable',
-    'Exams & Results',
-  ]
+  function openProfileMenu() {
+    setProfileMenuOpen(previous => !previous)
+    setEditingProfile(false)
+    setThemeMenuOpen(false)
+  }
+
+  function selectPage(page: string) {
+    setActivePage(page)
+    setProfileMenuOpen(false)
+    setEditingProfile(false)
+    setThemeMenuOpen(false)
+  }
+
+  function selectTheme(selectedTheme: Theme) {
+    setTheme(selectedTheme)
+    setThemeMenuOpen(false)
+  }
+
+  const profileAvatar = profileImage ? (
+    <img src={profileImage} alt="Teacher profile" />
+  ) : (
+    <span>{teacherName.charAt(0).toUpperCase()}</span>
+  )
 
   return (
     <div className="app">
@@ -171,86 +199,43 @@ function App() {
 
         <p className="menu-title">MAIN MENU</p>
 
-        <nav>
+        <nav className="desktop-nav">
           {menuItems.map(item => (
-            <a
-              key={item}
-              className={activePage === item ? 'active' : ''}
-              onClick={() => setActivePage(item)}
+            <button
+              type="button"
+              key={item.name}
+              className={activePage === item.name ? 'active' : ''}
+              onClick={() => selectPage(item.name)}
             >
-              {item === 'Dashboard' && '▦ '}
-              {item === 'Students' && '♙ '}
-              {item === 'Attendance' && '✓ '}
-              {item === 'Timetable' && '◷ '}
-              {item === 'Exams & Results' && '✎ '}
-              {item}
-            </a>
+              <span className="nav-icon">{item.icon}</span>
+              <span>{item.name}</span>
+            </button>
           ))}
         </nav>
 
         <div className="profile">
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            hidden
-            onChange={uploadProfilePicture}
-          />
-
           <button
             type="button"
             className="profile-avatar-button"
-            title="Change profile picture"
-            onClick={() => fileInputRef.current?.click()}
+            title="Open profile menu"
+            onClick={openProfileMenu}
           >
-            {profileImage ? (
-              <img src={profileImage} alt="Teacher profile" />
-            ) : (
-              <span>{teacherName.charAt(0).toUpperCase()}</span>
-            )}
-            <small className="avatar-camera">+</small>
+            {profileAvatar}
           </button>
 
           <div className="profile-details">
-            {editingProfile ? (
-              <div className="profile-edit">
-                <input
-                  value={teacherName}
-                  onChange={e => setTeacherName(e.target.value)}
-                  onKeyDown={e => {
-                    if (e.key === 'Enter') saveTeacherName()
-                  }}
-                  autoFocus
-                  placeholder="Your name"
-                />
-
-                <button type="button" onClick={saveTeacherName}>
-                  Save
-                </button>
-              </div>
-            ) : (
-              <>
-                <strong>{teacherName}</strong>
-                <small>Teacher Account</small>
-
-                <button
-                  type="button"
-                  className="edit-profile-btn"
-                  onClick={() => setEditingProfile(true)}
-                >
-                  Edit Profile
-                </button>
-
-                <button
-                  type="button"
-                  className="logout-btn"
-                  onClick={handleLogout}
-                >
-                  Logout
-                </button>
-              </>
-            )}
+            <strong>{teacherName}</strong>
+            <small>Teacher Account</small>
           </div>
+
+          <button
+            type="button"
+            className="profile-more-btn"
+            title="Profile options"
+            onClick={openProfileMenu}
+          >
+            ⋮
+          </button>
         </div>
       </aside>
 
@@ -265,9 +250,75 @@ function App() {
                 </p>
               </div>
 
-              <button className="notification" title="Notifications">
-                ♧
-              </button>
+              <div className="theme-switcher">
+                <button
+                  type="button"
+                  className="notification theme-toggle"
+                  title="Change Theme"
+                  aria-expanded={themeMenuOpen}
+                  onClick={() => setThemeMenuOpen(previous => !previous)}
+                >
+                  <span className="theme-toggle-icon">
+                    {theme === 'bright' ? '☀' : theme === 'dark' ? '☾' : '◐'}
+                  </span>
+                  <span>Theme</span>
+                  <span className="theme-chevron">⌄</span>
+                </button>
+
+                {themeMenuOpen && (
+                  <>
+                    <button
+                      type="button"
+                      className="theme-backdrop"
+                      aria-label="Close theme menu"
+                      onClick={() => setThemeMenuOpen(false)}
+                    />
+
+                    <div className="theme-dropdown">
+                      <p className="theme-dropdown-title">CHOOSE THEME</p>
+
+                      <button
+                        type="button"
+                        className={theme === 'default' ? 'selected' : ''}
+                        onClick={() => selectTheme('default')}
+                      >
+                        <span className="theme-option-icon navy-icon">◐</span>
+                        <span className="theme-option-text">
+                          <strong>Default</strong>
+                          <small>Navy blue</small>
+                        </span>
+                        {theme === 'default' && <span className="theme-check">✓</span>}
+                      </button>
+
+                      <button
+                        type="button"
+                        className={theme === 'bright' ? 'selected' : ''}
+                        onClick={() => selectTheme('bright')}
+                      >
+                        <span className="theme-option-icon bright-icon">☀</span>
+                        <span className="theme-option-text">
+                          <strong>Bright</strong>
+                          <small>Clean white</small>
+                        </span>
+                        {theme === 'bright' && <span className="theme-check">✓</span>}
+                      </button>
+
+                      <button
+                        type="button"
+                        className={theme === 'dark' ? 'selected' : ''}
+                        onClick={() => selectTheme('dark')}
+                      >
+                        <span className="theme-option-icon dark-icon">☾</span>
+                        <span className="theme-option-text">
+                          <strong>Dark</strong>
+                          <small>Midnight black</small>
+                        </span>
+                        {theme === 'dark' && <span className="theme-check">✓</span>}
+                      </button>
+                    </div>
+                  </>
+                )}
+              </div>
             </header>
 
             <section className="stats">
@@ -336,6 +387,166 @@ function App() {
         {activePage === 'Timetable' && <Timetable />}
         {activePage === 'Exams & Results' && <Exams />}
       </main>
+
+      {/* MOBILE BOTTOM NAVIGATION */}
+
+      <nav className="bottom-nav">
+        {menuItems.map(item => (
+          <button
+            type="button"
+            key={item.name}
+            className={`bottom-nav-item ${activePage === item.name ? 'active' : ''}`}
+            onClick={() => selectPage(item.name)}
+          >
+            <span className="bottom-nav-icon">{item.icon}</span>
+            <span className="bottom-nav-label">
+              {item.name === 'Exams & Results' ? 'Results' : item.name}
+            </span>
+          </button>
+        ))}
+
+        <button
+          type="button"
+          className={`bottom-nav-item profile-nav-item ${profileMenuOpen ? 'active' : ''}`}
+          onClick={openProfileMenu}
+        >
+          <span className="bottom-nav-avatar">{profileAvatar}</span>
+          <span className="bottom-nav-label">Profile</span>
+        </button>
+      </nav>
+
+      {/* PROFILE DROP-UP MENU */}
+
+      {profileMenuOpen && (
+        <>
+          <button
+            type="button"
+            className="profile-menu-backdrop"
+            aria-label="Close profile menu"
+            onClick={() => {
+              setProfileMenuOpen(false)
+              setEditingProfile(false)
+            }}
+          />
+
+          <div className="profile-dropdown">
+            <div className="profile-dropdown-header">
+              <div className="profile-dropdown-avatar">{profileAvatar}</div>
+
+              <div className="profile-dropdown-info">
+                <strong>{teacherName}</strong>
+                <span>Teacher Account</span>
+              </div>
+
+              <button
+                type="button"
+                className="profile-close-btn"
+                onClick={() => {
+                  setProfileMenuOpen(false)
+                  setEditingProfile(false)
+                }}
+                aria-label="Close profile menu"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className="profile-dropdown-divider" />
+
+            {editingProfile ? (
+              <div className="profile-edit">
+                <label htmlFor="teacher-name-input">Teacher name</label>
+                <input
+                  id="teacher-name-input"
+                  value={teacherName}
+                  onChange={e => setTeacherName(e.target.value)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') saveTeacherName()
+                  }}
+                  autoFocus
+                  placeholder="Your name"
+                />
+
+                <div className="profile-edit-actions">
+                  <button
+                    type="button"
+                    className="profile-cancel-btn"
+                    onClick={() => {
+                      setTeacherName(
+                        localStorage.getItem('prosync_teacher_name') || 'Teacher'
+                      )
+                      setEditingProfile(false)
+                    }}
+                  >
+                    Cancel
+                  </button>
+
+                  <button
+                    type="button"
+                    className="profile-save-btn"
+                    onClick={saveTeacherName}
+                  >
+                    Save Changes
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  className="profile-menu-action"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <span>▧</span>
+                  <span>Change Profile Picture</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="profile-menu-action"
+                  onClick={() => setEditingProfile(true)}
+                >
+                  <span>✎</span>
+                  <span>Change Teacher Name</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="profile-menu-action"
+                  onClick={() => selectPage('Dashboard')}
+                >
+                  <span>♙</span>
+                  <span>Teacher Account</span>
+                </button>
+
+                <div className="profile-dropdown-divider" />
+
+                <button
+                  type="button"
+                  className="profile-action"
+                  onClick={() => {
+                    window.open(
+                      'https://wa.me/923006234728?text=Hello!%20I%20want%20to%20share%20feedback%20about%20ProSync.',
+                      '_blank'
+                    )
+                    setProfileMenuOpen(false)
+                  }}
+                >
+                  💬 Feedback
+                </button>
+              </>
+            )}
+          </div>
+        </>
+      )}
+
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={uploadProfilePicture}
+      />
     </div>
   )
 }

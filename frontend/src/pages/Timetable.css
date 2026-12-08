@@ -1,7 +1,8 @@
 
 .timetable-page {
-  color: #f8fafc;
+  color: var(--text-main);
   width: 100%;
+  min-width: 0;
 }
 
 .timetable-header {
@@ -9,18 +10,20 @@
 }
 
 .timetable-header h1 {
+  color: var(--text-main);
   font-size: 27px;
   margin: 0 0 7px;
 }
 
 .timetable-header p {
-  color: #94a3b8;
+  color: var(--text-muted);
   margin: 0;
+  line-height: 1.5;
 }
 
 .timetable-grid-card {
-  background: #111c30;
-  border: 1px solid #263449;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
   border-radius: 12px;
   padding: 12px;
   width: 100%;
@@ -29,7 +32,13 @@
 
 .timetable-grid-scroll {
   width: 100%;
+  max-width: 100%;
   overflow-x: auto;
+  overflow-y: visible;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--accent) var(--card-bg);
 }
 
 .weekly-grid {
@@ -41,8 +50,8 @@
 }
 
 .weekly-grid th {
-  background: #1e3150;
-  color: #bfdbfe;
+  background: var(--accent-soft);
+  color: var(--text-main);
   padding: 13px 4px;
   border-radius: 7px;
   font-size: 11px;
@@ -61,11 +70,12 @@
 }
 
 .weekly-grid .day-name {
-  color: #e2e8f0;
+  color: var(--text-main);
   font-weight: 700;
   font-size: 11px;
   text-align: center;
-  background: #1e293b;
+  background: var(--input-bg);
+  border: 1px solid var(--card-border);
   border-radius: 7px;
 }
 
@@ -88,29 +98,29 @@
 }
 
 .filled-cell {
-  background: #172f50;
-  border: 1px solid #315b8d;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
 }
 
 .empty-cell {
-  background: #172338;
-  border: 1px dashed #334155;
+  background: var(--input-bg);
+  border: 1px dashed var(--card-border);
 }
 
 .filled-cell strong {
-  color: #93c5fd;
+  color: var(--accent);
   font-size: 11px;
   overflow-wrap: anywhere;
 }
 
 .filled-cell span {
-  color: #cbd5e1;
+  color: var(--text-muted);
   font-size: 10px;
   overflow-wrap: anywhere;
 }
 
 .empty-cell-text {
-  color: #64748b;
+  color: var(--text-soft);
   font-size: 20px;
 }
 
@@ -128,36 +138,48 @@
   cursor: pointer;
 }
 
+/* FORM */
+
 .timetable-form {
-  background: #111c30;
-  border: 1px solid #334155;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
   border-radius: 12px;
   padding: 20px;
   margin-bottom: 18px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  box-shadow: 0 6px 20px var(--shadow);
 }
 
 .timetable-form h2 {
   margin: 0 0 5px;
   font-size: 19px;
-  color: #f8fafc;
+  color: var(--text-main);
 }
 
-.timetable-form input {
+.timetable-form input,
+.timetable-form select {
   width: 100%;
   box-sizing: border-box;
-  background: #0b1120;
-  color: #f8fafc;
-  border: 1px solid #334155;
+  background: var(--input-bg);
+  color: var(--text-main);
+  border: 1px solid var(--card-border);
   border-radius: 7px;
   padding: 11px;
   outline: none;
+  min-height: 43px;
+  color-scheme: light dark;
 }
 
-.timetable-form input:focus {
-  border-color: #3b82f6;
+.timetable-form input:focus,
+.timetable-form select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+.timetable-form input::placeholder {
+  color: var(--text-soft);
 }
 
 .timetable-form-actions {
@@ -171,25 +193,95 @@
   color: white;
   border: 0;
   border-radius: 7px;
-  padding: 9px 17px;
+  padding: 11px 17px;
+  min-height: 42px;
   cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.timetable-form-actions button:hover {
+  background: #1d4ed8;
+  transform: translateY(-1px);
 }
 
 .timetable-form-actions button:nth-child(2) {
-  background: #334155;
+  background: var(--accent-soft);
+  color: var(--text-main);
+  border: 1px solid var(--card-border);
+}
+
+.timetable-form-actions button:nth-child(2):hover {
+  background: var(--dropdown-hover);
 }
 
 .timetable-form-actions .timetable-remove-btn {
   background: #dc2626;
+  color: white;
 }
 
+.timetable-form-actions .timetable-remove-btn:hover {
+  background: #b91c1c;
+}
+
+/* MOBILE */
+
 @media (max-width: 650px) {
+  .timetable-header {
+    margin-bottom: 17px;
+  }
+
+  .timetable-header h1 {
+    font-size: 24px;
+  }
+
+  .timetable-header p {
+    font-size: 12px;
+  }
+
   .timetable-grid-card {
     padding: 7px;
+    border-radius: 10px;
   }
 
   .weekly-grid {
     min-width: 650px;
   }
+
+  .timetable-form {
+    padding: 15px;
+    gap: 11px;
+  }
+
+  .timetable-form h2 {
+    font-size: 17px;
+  }
+
+  .timetable-form input,
+  .timetable-form select {
+    min-height: 46px;
+  }
+
+  .timetable-form-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .timetable-form-actions button {
+    min-height: 46px;
+    padding: 9px;
+  }
 }
-  
+
+@media (max-width: 360px) {
+  .timetable-grid-card {
+    padding: 5px;
+  }
+
+  .timetable-form {
+    padding: 12px;
+  }
+
+  .timetable-form-actions {
+    grid-template-columns: 1fr;
+  }
+}
