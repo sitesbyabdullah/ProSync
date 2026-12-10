@@ -20,6 +20,23 @@ type DailyAttendance = {
 
 type Theme = 'default' | 'bright' | 'dark'
 
+function normalizeClassName(value: string | undefined): string {
+  const cleaned = (value || '').trim().toUpperCase().replace(/[\s_-]/g, '')
+  const romanClasses: Record<string, string> = { IX: '9', X: '10', XI: '11', XII: '12' }
+  const match = cleaned.match(/^(IX|XII|XI|X)(.*)$/)
+  return match ? `${romanClasses[match[1]]}${match[2]}` : cleaned
+}
+
+function readAvailableClasses(): string[] {
+  try {
+    const savedStudents = localStorage.getItem('prosync_students')
+    const students: Student[] = savedStudents ? JSON.parse(savedStudents) : []
+    return [...new Set(students.map(student => student.className?.trim()).filter(Boolean) as string[])].sort()
+  } catch {
+    return []
+  }
+}
+
 const menuItems = [
   { name: 'Dashboard', icon: '▦' },
   { name: 'Students', icon: '♙' },
@@ -40,13 +57,27 @@ function App() {
   const [totalStudents, setTotalStudents] = useState(0)
   const [presentToday, setPresentToday] = useState(0)
   const [absentToday, setAbsentToday] = useState(0)
-  const [assignedClasses, setAssignedClasses] = useState(0)
+  const [hasClassStudents, setHasClassStudents] = useState(false)
   const [leaveToday, setLeaveToday] = useState(0)
   const [markedToday, setMarkedToday] = useState(false)
 
   const [teacherName, setTeacherName] = useState(
-    () => localStorage.getItem('prosync_teacher_name') || 'Teacher'
+    () => localStorage.getItem('prosync_teacher_name') || ''
   )
+  const [setupTeacherName, setSetupTeacherName] = useState('')
+  const [teacherClass, setTeacherClass] = useState(
+    () => localStorage.getItem('prosync_teacher_class') || ''
+  )
+  const [teacherClassType, setTeacherClassType] = useState(
+    () => localStorage.getItem('prosync_teacher_class_type') || ''
+  )
+  const [teacherBoard, setTeacherBoard] = useState(
+    () => localStorage.getItem('prosync_teacher_board') || ''
+  )
+  const [teacherShift, setTeacherShift] = useState(
+    () => localStorage.getItem('prosync_teacher_shift') || ''
+  )
+  const [availableClasses, setAvailableClasses] = useState<string[]>(readAvailableClasses)
 
   const [profileImage, setProfileImage] = useState(
     () => localStorage.getItem('prosync_teacher_photo') || ''
@@ -71,7 +102,7 @@ function App() {
   }, [theme])
 
   useEffect(() => {
-    if (!isLoggedIn || activePage !== 'Dashboard') return
+    if (activePage !== 'Dashboard') return
 
     try {
       const savedStudents = localStorage.getItem('prosync_students')
@@ -79,12 +110,15 @@ function App() {
         ? JSON.parse(savedStudents)
         : []
 
-      const classes = new Set(
-        students.map(student => student.className).filter(Boolean)
-      )
+      const visibleStudents = teacherClass
+        ? students.filter(
+            student => normalizeClassName(student.className) === normalizeClassName(teacherClass)
+          )
+        : students
 
-      setTotalStudents(students.length)
-      setAssignedClasses(classes.size)
+      const classExists = visibleStudents.length > 0
+      setHasClassStudents(classExists)
+      setTotalStudents(visibleStudents.length)
 
       const now = new Date()
       const today =
@@ -101,7 +135,7 @@ function App() {
       let absent = 0
       let leave = 0
 
-      students.forEach(student => {
+      visibleStudents.forEach(student => {
         const status = todayRecords[String(student.id)]
 
         if (status === 'Present') present++
@@ -114,14 +148,14 @@ function App() {
       setLeaveToday(leave)
       setMarkedToday(present + absent + leave > 0)
     } catch {
+      setHasClassStudents(false)
       setTotalStudents(0)
       setPresentToday(0)
       setAbsentToday(0)
-      setAssignedClasses(0)
       setLeaveToday(0)
       setMarkedToday(false)
     }
-  }, [activePage, isLoggedIn])
+  }, [activePage, isLoggedIn, teacherClass])
 
   function saveTeacherName() {
     const name = teacherName.trim()
@@ -133,8 +167,43 @@ function App() {
 
     setTeacherName(name)
     localStorage.setItem('prosync_teacher_name', name)
-    setEditingProfile(false)
 
+    const selectedClass = teacherClass.trim()
+    const selectedClassType = teacherClassType.trim()
+    const selectedBoard = teacherBoard.trim()
+    const selectedShift = teacherShift.trim()
+
+    setTeacherClass(selectedClass)
+    setTeacherClassType(selectedClassType)
+    setTeacherBoard(selectedBoard)
+    setTeacherShift(selectedShift)
+
+    const profileFields: Record<string, string> = {
+      prosync_teacher_class: selectedClass,
+      prosync_teacher_class_type: selectedClassType,
+      prosync_teacher_board: selectedBoard,
+      prosync_teacher_shift: selectedShift,
+    }
+
+    Object.entries(profileFields).forEach(([key, value]) => {
+      if (value) localStorage.setItem(key, value)
+      else localStorage.removeItem(key)
+    })
+
+    setAvailableClasses(readAvailableClasses())
+    setEditingProfile(false)
+    window.dispatchEvent(new Event('prosync-profile-updated'))
+  }
+
+  function completeInitialSetup() {
+    const name = setupTeacherName.trim()
+    if (!name) {
+      alert('Please enter your name to continue.')
+      return
+    }
+
+    localStorage.setItem('prosync_teacher_name', name)
+    setTeacherName(name)
     window.dispatchEvent(new Event('prosync-profile-updated'))
   }
 
@@ -167,6 +236,7 @@ function App() {
   }
 
   function openProfileMenu() {
+    setAvailableClasses(readAvailableClasses())
     setProfileMenuOpen(previous => !previous)
     setEditingProfile(false)
     setThemeMenuOpen(false)
@@ -189,6 +259,90 @@ function App() {
   ) : (
     <span>{teacherName.charAt(0).toUpperCase()}</span>
   )
+
+  if (!teacherName.trim()) {
+    return (
+      <div
+        style={{
+          minHeight: '100vh',
+          display: 'grid',
+          placeItems: 'center',
+          padding: '24px',
+          background: '#081426',
+          color: '#ffffff',
+          fontFamily: 'inherit',
+        }}
+      >
+        <div
+          style={{
+            width: '100%',
+            maxWidth: '430px',
+            padding: '32px',
+            borderRadius: '20px',
+            background: '#10213a',
+            border: '1px solid rgba(255,255,255,0.12)',
+            boxShadow: '0 24px 70px rgba(0,0,0,0.28)',
+          }}
+        >
+          <h1 style={{ margin: '0 0 8px', fontSize: '30px', letterSpacing: '-1px' }}>
+            Pro<span style={{ color: '#55a6ff' }}>Sync</span>
+          </h1>
+          <p style={{ margin: '0 0 28px', color: '#b8c5d8', lineHeight: 1.6 }}>
+            Welcome! Please enter your name to set up your teacher account.
+          </p>
+          <label
+            htmlFor="initial-teacher-name"
+            style={{ display: 'block', marginBottom: '9px', fontSize: '13px', fontWeight: 700 }}
+          >
+            Teacher name <span style={{ color: '#ff8585' }}>*</span>
+          </label>
+          <input
+            id="initial-teacher-name"
+            autoFocus
+            value={setupTeacherName}
+            onChange={event => setSetupTeacherName(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === 'Enter') completeInitialSetup()
+            }}
+            placeholder="Enter your name"
+            style={{
+              width: '100%',
+              minHeight: '48px',
+              boxSizing: 'border-box',
+              padding: '0 14px',
+              borderRadius: '10px',
+              border: '1px solid #344b69',
+              outline: 'none',
+              background: '#0a192d',
+              color: '#ffffff',
+              fontSize: '15px',
+              marginBottom: '16px',
+            }}
+          />
+          <button
+            type="button"
+            onClick={completeInitialSetup}
+            style={{
+              width: '100%',
+              minHeight: '48px',
+              border: 0,
+              borderRadius: '10px',
+              background: '#2677df',
+              color: '#ffffff',
+              fontSize: '14px',
+              fontWeight: 700,
+              cursor: 'pointer',
+            }}
+          >
+            Continue to ProSync
+          </button>
+          <p style={{ margin: '16px 0 0', color: '#8799b2', fontSize: '12px', textAlign: 'center' }}>
+            Your name will be saved on this device.
+          </p>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="app">
@@ -324,26 +478,29 @@ function App() {
             <section className="stats">
               <div className="card">
                 <span>Total Students</span>
-                <h2>{totalStudents}</h2>
+                <h2>{hasClassStudents ? totalStudents : 'NoClass'}</h2>
                 <small>Registered students</small>
               </div>
 
               <div className="card">
                 <span>Present Today</span>
-                <h2>{presentToday}</h2>
+                <h2>{hasClassStudents ? presentToday : 'NoClass'}</h2>
                 <small>Students present</small>
               </div>
 
               <div className="card">
                 <span>Absent Today</span>
-                <h2>{absentToday}</h2>
+                <h2>{hasClassStudents ? absentToday : 'NoClass'}</h2>
                 <small>Students absent</small>
               </div>
 
               <div className="card">
-                <span>Assigned Classes</span>
-                <h2>{assignedClasses}</h2>
-                <small>Registered classes</small>
+                <span>Class Details</span>
+                <h2>{teacherClass || 'Whole School'}</h2>
+                <small>
+                  {[teacherClassType, teacherBoard, teacherShift].filter(Boolean).join(' · ') ||
+                    'Set your class details in Profile'}
+                </small>
               </div>
             </section>
 
@@ -436,6 +593,7 @@ function App() {
               <div className="profile-dropdown-info">
                 <strong>{teacherName}</strong>
                 <span>Teacher Account</span>
+                {teacherClass && <small>{teacherClass} · {[teacherClassType, teacherBoard, teacherShift].filter(Boolean).join(" · ")}</small>}
               </div>
 
               <button
@@ -467,14 +625,120 @@ function App() {
                   placeholder="Your name"
                 />
 
+                <label htmlFor="teacher-class-select" style={{ display: 'block', marginTop: '16px' }}>
+                  Your Class <span style={{ fontWeight: 400, opacity: 0.7 }}>(optional)</span>
+                </label>
+                <select
+                  id="teacher-class-select"
+                  value={teacherClass}
+                  onChange={e => setTeacherClass(e.target.value)}
+                  style={{
+                    width: '100%',
+                    minHeight: '44px',
+                    marginTop: '7px',
+                    padding: '0 12px',
+                    borderRadius: '9px',
+                    border: '1px solid var(--card-border, #d5dbe5)',
+                    background: 'var(--card-bg, #ffffff)',
+                    color: 'var(--text-main, #172033)',
+                    font: 'inherit',
+                  }}
+                >
+                  <option value="">All Classes (Whole School)</option>
+                  {teacherClass && !availableClasses.includes(teacherClass) && (
+                    <option value={teacherClass}>{teacherClass}</option>
+                  )}
+                  {availableClasses.map(className => (
+                    <option key={className} value={className}>{className}</option>
+                  ))}
+                </select>
+
+                <label htmlFor="teacher-class-type-select" style={{ display: 'block', marginTop: '16px' }}>
+                  Class Type
+                </label>
+                <select
+                  id="teacher-class-type-select"
+                  value={teacherClassType}
+                  onChange={e => setTeacherClassType(e.target.value)}
+                  style={{
+                    width: '100%',
+                    minHeight: '44px',
+                    marginTop: '7px',
+                    padding: '0 12px',
+                    borderRadius: '9px',
+                    border: '1px solid var(--card-border, #d5dbe5)',
+                    background: 'var(--card-bg, #ffffff)',
+                    color: 'var(--text-main, #172033)',
+                    font: 'inherit',
+                  }}
+                >
+                  <option value="">Select Class Type</option>
+                  <option value="Boys">Boys</option>
+                  <option value="Girls">Girls</option>
+                </select>
+
+                <label htmlFor="teacher-board-select" style={{ display: 'block', marginTop: '16px' }}>
+                  Board
+                </label>
+                <select
+                  id="teacher-board-select"
+                  value={teacherBoard}
+                  onChange={e => setTeacherBoard(e.target.value)}
+                  style={{
+                    width: '100%',
+                    minHeight: '44px',
+                    marginTop: '7px',
+                    padding: '0 12px',
+                    borderRadius: '9px',
+                    border: '1px solid var(--card-border, #d5dbe5)',
+                    background: 'var(--card-bg, #ffffff)',
+                    color: 'var(--text-main, #172033)',
+                    font: 'inherit',
+                  }}
+                >
+                  <option value="">Select Board</option>
+                  <option value="Sindh Board">Sindh Board</option>
+                  <option value="Federal Board">Federal Board</option>
+                  <option value="Cambridge">Cambridge</option>
+                  <option value="Other">Other</option>
+                </select>
+
+                <label htmlFor="teacher-shift-select" style={{ display: 'block', marginTop: '16px' }}>
+                  Shift
+                </label>
+                <select
+                  id="teacher-shift-select"
+                  value={teacherShift}
+                  onChange={e => setTeacherShift(e.target.value)}
+                  style={{
+                    width: '100%',
+                    minHeight: '44px',
+                    marginTop: '7px',
+                    padding: '0 12px',
+                    borderRadius: '9px',
+                    border: '1px solid var(--card-border, #d5dbe5)',
+                    background: 'var(--card-bg, #ffffff)',
+                    color: 'var(--text-main, #172033)',
+                    font: 'inherit',
+                  }}
+                >
+                  <option value="">Select Shift</option>
+                  <option value="Morning">Morning</option>
+                  <option value="Afternoon">Afternoon</option>
+                </select>
+
                 <div className="profile-edit-actions">
                   <button
                     type="button"
                     className="profile-cancel-btn"
                     onClick={() => {
                       setTeacherName(
-                        localStorage.getItem('prosync_teacher_name') || 'Teacher'
+                        localStorage.getItem('prosync_teacher_name') || ''
                       )
+                      setTeacherClass(localStorage.getItem('prosync_teacher_class') || '')
+                      setTeacherClassType(localStorage.getItem('prosync_teacher_class_type') || '')
+                      setTeacherBoard(localStorage.getItem('prosync_teacher_board') || '')
+                      setTeacherShift(localStorage.getItem('prosync_teacher_shift') || '')
                       setEditingProfile(false)
                     }}
                   >
@@ -507,7 +771,7 @@ function App() {
                   onClick={() => setEditingProfile(true)}
                 >
                   <span>✎</span>
-                  <span>Change Teacher Name</span>
+                  <span>Edit Teacher Profile</span>
                 </button>
 
                 <button

@@ -33,12 +33,26 @@ function Students() {
 
   const [form, setForm] = useState(emptyForm)
   const [search, setSearch] = useState('')
+  const [selectedClass, setSelectedClass] = useState('All Classes')
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState<number | null>(null)
 
   useEffect(() => {
     localStorage.setItem('prosync_students', JSON.stringify(students))
   }, [students])
+
+  const classOptions = Array.from(
+    new Set(
+      students
+        .map(student => student.className.trim())
+        .filter(Boolean)
+    )
+  ).sort((a, b) =>
+    a.localeCompare(b, undefined, {
+      numeric: true,
+      sensitivity: 'base',
+    })
+  )
 
   const sortedStudents = [...students].sort((a, b) =>
     a.roll.localeCompare(b.roll, undefined, {
@@ -47,8 +61,12 @@ function Students() {
     })
   )
 
-  const filteredStudents = sortedStudents.filter(student =>
-    [
+  const filteredStudents = sortedStudents.filter(student => {
+    const matchesClass =
+      selectedClass === 'All Classes' ||
+      student.className.trim() === selectedClass
+
+    const matchesSearch = [
       student.name,
       student.roll,
       student.gr,
@@ -58,7 +76,9 @@ function Students() {
     ].some(value =>
       value.toLowerCase().includes(search.toLowerCase())
     )
-  )
+
+    return matchesClass && matchesSearch
+  })
 
   function openAddForm() {
     setEditingId(null)
@@ -145,6 +165,19 @@ function Students() {
       </div>
 
       <div className="students-toolbar">
+        <select
+          value={selectedClass}
+          onChange={e => setSelectedClass(e.target.value)}
+          aria-label="Select class"
+        >
+          <option value="All Classes">All Classes</option>
+          {classOptions.map(className => (
+            <option key={className} value={className}>
+              {className}
+            </option>
+          ))}
+        </select>
+
         <input
           type="text"
           placeholder="Search by name, roll number, GR or class..."
@@ -153,7 +186,7 @@ function Students() {
         />
 
         <div className="students-total">
-          Total Students: <strong>{students.length}</strong>
+          Total Students: <strong>{filteredStudents.length}</strong>
         </div>
       </div>
 
@@ -284,7 +317,9 @@ function Students() {
                 <td colSpan={7} className="students-empty">
                   {search
                     ? 'No matching students found.'
-                    : 'No students added yet.'}
+                    : selectedClass !== 'All Classes'
+                      ? 'No students found in this class.'
+                      : 'No students added yet.'}
                 </td>
               </tr>
             )}

@@ -82,6 +82,35 @@
   transition: 0.2s ease;
 }
 
+/* CLASS FILTER DROPDOWN */
+
+.students-toolbar select {
+  width: 190px;
+  min-width: 160px;
+  min-height: 46px;
+  padding: 0 36px 0 14px;
+  background-color: var(--input-bg);
+  border: 1px solid var(--card-border);
+  color: var(--text-main);
+  border-radius: 10px;
+  outline: none;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.students-toolbar select:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
+}
+
+.students-toolbar select option {
+  background: var(--card-bg);
+  color: var(--text-main);
+}
+
+
 .students-toolbar input:focus {
   border-color: var(--accent);
   box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12);
@@ -371,6 +400,13 @@
     min-height: 47px;
     font-size: 12px;
   }
+
+.students-toolbar select {
+  width: 100%;
+  min-width: 0;
+  min-height: 47px;
+  font-size: 12px;
+}
 
   .students-total {
     display: flex;
